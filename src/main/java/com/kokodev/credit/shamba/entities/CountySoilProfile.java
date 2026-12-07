@@ -6,13 +6,14 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 @Entity
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@Table(name = "COUNTY_SOIL_PROFILES")
+@Table(name = "county_soil_profiles")
 public class CountySoilProfile {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -21,11 +22,12 @@ public class CountySoilProfile {
     @Column(nullable = false, unique = true)
     private String county;
 
-    @Column(name = "typical_ph_min", nullable = false)
-    private Double typicalPhMin;
+    // DECIMAL(4,2) in V1 migration — BigDecimal so ddl-auto=validate passes
+    @Column(name = "typical_ph_min", nullable = false, precision = 4, scale = 2)
+    private BigDecimal typicalPhMin;
 
-    @Column(name = "typical_ph_max", nullable = false)
-    private Double typicalPhMax;
+    @Column(name = "typical_ph_max", nullable = false, precision = 4, scale = 2)
+    private BigDecimal typicalPhMax;
 
     @Column(name = "nitrogen_level", nullable = false)
     private String nitrogenLevel;

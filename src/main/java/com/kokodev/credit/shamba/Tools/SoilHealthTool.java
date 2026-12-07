@@ -1,15 +1,15 @@
 package com.kokodev.credit.shamba.Tools;
 
 import com.kokodev.credit.shamba.dtos.SoilResult;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.flywaydb.core.internal.jdbc.JdbcTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.List;
 import java.util.Map;
 @Slf4j
-@RequiredArgsConstructor
+@Component
 public class SoilHealthTool {
     private final WebClient webClient;
     private final JdbcTemplate jdbc;
