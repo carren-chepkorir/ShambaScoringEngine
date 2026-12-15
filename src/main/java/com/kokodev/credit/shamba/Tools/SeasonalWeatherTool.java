@@ -1,4 +1,5 @@
 package com.kokodev.credit.shamba.Tools;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.kokodev.credit.shamba.dtos.WeatherResult;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +26,7 @@ public class SeasonalWeatherTool {
 
     private final WebClient webClient;
     private final Clock clock;
-
+    @Autowired
     public SeasonalWeatherTool(WebClient.Builder builder) {
         this(builder.baseUrl("https://archive-api.open-meteo.com").build(), Clock.systemDefaultZone());
     }
@@ -34,7 +35,6 @@ public class SeasonalWeatherTool {
         this.webClient = webClient;
         this.clock = clock;
     }
-
     public WeatherResult getLastSeasonWeather(String county) {
         GrowingSeason season = GrowingSeason.lastCompleted(LocalDate.now(clock));
         GrowingSeason earliest = season.yearsEarlier(BASELINE_YEARS);
