@@ -45,7 +45,22 @@ Content-Type: application/json
   "loanAmountKes": 30000
 }
 
-### 4. Invalid request — returns 400 with the field errors
+### 4. Same first-time borrower, farmer message in Swahili
+POST http://localhost:5001/api/credit/score
+Authorization: Basic shamba change-me
+Content-Type: application/json
+
+{
+  "phone": "+254700100017",
+  "county": "Nyeri",
+  "crop": "potatoes",
+  "bagsHarvested": 55,
+  "farmSizeAcres": 1,
+  "loanAmountKes": 20000,
+  "language": "sw"
+}
+
+### 5. Invalid request — returns 400 with an "errors" map naming each invalid field
 POST http://localhost:5001/api/credit/score
 Authorization: Basic shamba change-me
 Content-Type: application/json

@@ -20,6 +20,7 @@ import jakarta.validation.constraints.Positive;
  * @param loanAmountKes  amount requested
  * @param latitude       optional: farm location for precise soil data
  * @param longitude      optional: farm location for precise soil data
+ * @param language       optional: "en" (default) or "sw" for the farmer's message
  */
 public record ScoreRequest(
         @NotBlank @Pattern(regexp = "^\\+254\\d{9}$", message = "must be in +254XXXXXXXXX format") String phone,
@@ -30,5 +31,6 @@ public record ScoreRequest(
         String market,
         @Min(1_000) @Max(5_000_000) int loanAmountKes,
         @DecimalMin("-5.0") @DecimalMax("5.5") Double latitude,
-        @DecimalMin("33.5") @DecimalMax("42.0") Double longitude) {
+        @DecimalMin("33.5") @DecimalMax("42.0") Double longitude,
+        @Pattern(regexp = "^(en|sw)$", message = "must be en or sw") String language) {
 }

@@ -29,6 +29,10 @@ public class CreditScoringEngine {
     static final String FARMING = "Farming performance";
     static final String CONDITIONS = "Growing conditions";
 
+    static final String NO_BENCHMARK_REASON =
+            "No harvest benchmark for this county yet, so farming performance is scored as neutral.";
+    static final String WEATHER_EXCUSED_SUFFIX = "so it is not counted against the farmer.";
+
     /** Score given when we have no data for a factor. */
     static final int NEUTRAL = 50;
     /** Score for a first-time borrower's repayment factor: enough for a small starter loan. */
@@ -78,6 +82,7 @@ public class CreditScoringEngine {
         int score = (int) Math.round(factors.stream().mapToDouble(FactorScore::points).sum());
         ScoreBand band = ScoreBand.forScore(score);
         int requested = market != null ? market.getProposedLoanKes() : 0;
+        LoanSizing sizing = recommendedMaxLoan(band, loans, market, soil);
 
         return new CreditScore(
                 score,
@@ -85,7 +90,8 @@ public class CreditScoringEngine {
                 factors,
                 topReasons(factors),
                 requested,
-                recommendedMaxLoan(band, loans, market, soil),
+                sizing.amountKes(),
+                sizing.adjustments(),
                 band.requiresHumanReview(),
                 improvementSteps(band, factors, loans, market));
     }
@@ -124,8 +130,7 @@ public class CreditScoringEngine {
     private FactorScore farmingFactor(MarketResult market, WeatherResult weather, Integer countyAverageBags) {
         int bags = market != null ? market.getBagsHarvested() : 0;
         if (countyAverageBags == null || countyAverageBags <= 0 || bags <= 0) {
-            return FactorScore.of(FARMING, NEUTRAL, weights.farmingPerformance(),
-                    "No harvest benchmark for this county yet, so farming performance is scored as neutral.");
+            return FactorScore.of(FARMING, NEUTRAL, weights.farmingPerformance(), NO_BENCHMARK_REASON);
         }
         double relative = (double) bags / countyAverageBags;
         int raw;
@@ -140,7 +145,7 @@ public class CreditScoringEngine {
 
         if (raw < NEUTRAL && weather != null && weather.isMitigatingFactor()) {
             raw = NEUTRAL;
-            reason += String.format(" Low harvest explained by %s, so it is not counted against the farmer.",
+            reason += String.format(" Low harvest explained by %s last season, " + WEATHER_EXCUSED_SUFFIX,
                     weather.getCondition().toLowerCase());
         }
         return FactorScore.of(FARMING, raw, weights.farmingPerformance(), reason);
@@ -164,7 +169,7 @@ public class CreditScoringEngine {
             reason = "Soil data unavailable, so growing conditions are scored as typical.";
         }
         if (weather != null && weather.isMitigatingFactor()) {
-            reason += " Current " + weather.getCondition().toLowerCase()
+            reason += " Last season's " + weather.getCondition().toLowerCase()
                     + " is noted as context but does not lower the score.";
         }
         return FactorScore.of(CONDITIONS, raw, weights.growingConditions(), reason);
@@ -172,26 +177,41 @@ public class CreditScoringEngine {
 
     // ── Loan sizing ──────────────────────────────────────────
 
-    private int recommendedMaxLoan(ScoreBand band, LoanStats loans, MarketResult market, SoilResult soil) {
+    /** Recommended amount plus a plain-English note for every reduction applied. */
+    record LoanSizing(int amountKes, List<String> adjustments) { }
+
+    private LoanSizing recommendedMaxLoan(ScoreBand band, LoanStats loans, MarketResult market, SoilResult soil) {
         if (band.requiresHumanReview()) {
-            return 0; // a loan officer decides the amount
+            return new LoanSizing(0, List.of("Amount to be decided by a loan officer after review."));
         }
+        List<String> notes = new ArrayList<>();
         int requested = market != null ? market.getProposedLoanKes() : 0;
-        double cap;
+        double amount = requested;
+
+        double incomeCap;
         if (hasIncomeEstimate(market)) {
             double share = band == ScoreBand.APPROVE ? FULL_APPROVAL_INCOME_SHARE : REDUCED_APPROVAL_INCOME_SHARE;
-            cap = market.getEstimatedNetIncomeKes() * share;
-        } else {
-            cap = band == ScoreBand.APPROVE ? requested : requested / 2.0;
+            incomeCap = market.getEstimatedNetIncomeKes() * share;
+            if (requested <= 0 || incomeCap < amount) {
+                amount = incomeCap;
+                notes.add(String.format("Limited to %.0f%% of estimated net seasonal income (KES %,.0f).",
+                        share * 100, market.getEstimatedNetIncomeKes()));
+            }
+        } else if (band == ScoreBand.APPROVE_REDUCED) {
+            amount = requested / 2.0;
+            notes.add("Halved because income could not be estimated.");
         }
-        if (loans.isFirstTimeBorrower()) {
-            cap = Math.min(cap, FIRST_LOAN_CAP_KES);
+        if (loans.isFirstTimeBorrower() && amount > FIRST_LOAN_CAP_KES) {
+            amount = FIRST_LOAN_CAP_KES;
+            notes.add(String.format("First loans are capped at KES %,d while a repayment record is built.",
+                    FIRST_LOAN_CAP_KES));
         }
-        double amount = requested > 0 ? Math.min(requested, cap) : cap;
         if (soil != null && "HIGH".equals(soil.getAcidityRisk())) {
             amount = amount * (1 - HIGH_ACIDITY_LOAN_REDUCTION);
+            notes.add(String.format("Reduced by %.0f%% because of high soil acidity in this county.",
+                    HIGH_ACIDITY_LOAN_REDUCTION * 100));
         }
-        return roundDownTo500(amount);
+        return new LoanSizing(roundDownTo500(amount), List.copyOf(notes));
     }
 
     private static int roundDownTo500(double amount) {
@@ -235,7 +255,13 @@ public class CreditScoringEngine {
                         steps.add("Share your harvest and sales records so your income can be estimated.");
                     }
                 }
-                case FARMING -> steps.add("Record your planting and harvest with your SACCO so your yields can be compared fairly.");
+                case FARMING -> {
+                    if (NO_BENCHMARK_REASON.equals(f.reason())) {
+                        steps.add("Record your farm size and harvest with your SACCO so your yields can be compared fairly.");
+                    } else if (!f.reason().endsWith(WEATHER_EXCUSED_SUFFIX)) {
+                        steps.add("Talk to your extension officer about inputs and planting time to raise your yield.");
+                    }
+                }
                 case CONDITIONS -> steps.add("Ask your extension officer about soil testing and liming to improve yields.");
                 default -> { }
             }

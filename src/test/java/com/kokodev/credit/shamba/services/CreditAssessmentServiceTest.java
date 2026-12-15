@@ -3,8 +3,10 @@ package com.kokodev.credit.shamba.services;
 import com.kokodev.credit.shamba.Tools.LoanHistoryTool;
 import com.kokodev.credit.shamba.Tools.MarketPriceTool;
 import com.kokodev.credit.shamba.Tools.SoilHealthTool;
-import com.kokodev.credit.shamba.Tools.WeatherTool;
+import com.kokodev.credit.shamba.Tools.SeasonalWeatherTool;
 import com.kokodev.credit.shamba.Tools.YieldBenchmarkTool;
+import com.kokodev.credit.shamba.ai.Explanation;
+import com.kokodev.credit.shamba.ai.ExplanationService;
 import com.kokodev.credit.shamba.dtos.LoanStats;
 import com.kokodev.credit.shamba.dtos.MarketResult;
 import com.kokodev.credit.shamba.dtos.ScoreRequest;
@@ -35,7 +37,8 @@ class CreditAssessmentServiceTest {
     private LoanHistoryTool loanHistoryTool;
     private MarketPriceTool marketPriceTool;
     private SoilHealthTool soilHealthTool;
-    private WeatherTool weatherTool;
+    private SeasonalWeatherTool seasonalWeatherTool;
+    private ExplanationService explanationService;
     private YieldBenchmarkTool yieldBenchmarkTool;
     private CreditAssessmentService service;
 
@@ -44,15 +47,19 @@ class CreditAssessmentServiceTest {
         loanHistoryTool = mock(LoanHistoryTool.class);
         marketPriceTool = mock(MarketPriceTool.class);
         soilHealthTool = mock(SoilHealthTool.class);
-        weatherTool = mock(WeatherTool.class);
+        seasonalWeatherTool = mock(SeasonalWeatherTool.class);
+        explanationService = mock(ExplanationService.class);
         yieldBenchmarkTool = mock(YieldBenchmarkTool.class);
         service = new CreditAssessmentService(loanHistoryTool, marketPriceTool, soilHealthTool,
-                weatherTool, yieldBenchmarkTool, new CreditScoringEngine());
+                seasonalWeatherTool, yieldBenchmarkTool, new CreditScoringEngine(), explanationService);
 
         when(soilHealthTool.getCountySoilProfile(anyString(), any(), any()))
                 .thenReturn(SoilResult.builder().acidityRisk("LOW").dataSource("test").build());
-        when(weatherTool.getCountyWeather(anyString()))
-                .thenReturn(WeatherResult.builder().condition("NORMAL").dataSource("test").build());
+        when(seasonalWeatherTool.getLastSeasonWeather(anyString()))
+                .thenReturn(WeatherResult.builder().condition("NORMAL").dataSource("test")
+                        .farmingImpact("Long rains 2026: normal").build());
+        when(explanationService.explain(any(), any()))
+                .thenReturn(new Explanation("officer text", "farmer text", "en", "template"));
         when(marketPriceTool.estimateFarmerIncome(anyString(), anyInt(), anyString(), anyInt()))
                 .thenReturn(MarketResult.builder()
                         .bagsHarvested(30).pricePerBagKes(3100).estimatedNetIncomeKes(70_000)
@@ -61,14 +68,14 @@ class CreditAssessmentServiceTest {
     }
 
     private static ScoreRequest request(String market, Double acres) {
-        return new ScoreRequest("+254700100002", "Uasin Gishu", "maize", 30, acres, market, 20_000, null, null);
+        return new ScoreRequest("+254700100002", "Uasin Gishu", "maize", 30, acres, market, 20_000, null, null, null);
     }
 
     @Test
     void combinesToolResultsIntoAScoreWithEvidence() {
         when(loanHistoryTool.getLoanHistory("+254700100002")).thenReturn(LoanStats.builder()
                 .totalLoans(3).loansRepaid(3).repaymentRate(1.0).isFirstTimeBorrower(false)
-                .creditImplication("Repaid 3 of 3").build());
+                .totalRepaidAmountKes(75_000).creditImplication("AI prompt text").build());
         when(yieldBenchmarkTool.expectedBags("Uasin Gishu", "maize", 2.0)).thenReturn(Optional.of(32));
 
         ScoreResponse response = service.assess(request(null, 2.0));
@@ -76,7 +83,10 @@ class CreditAssessmentServiceTest {
         assertEquals(ScoreBand.APPROVE, response.result().band());
         assertEquals(32, response.evidence().expectedBags());
         assertEquals(3100, response.evidence().pricePerBagKes());
-        assertEquals("Repaid 3 of 3", response.evidence().loanHistorySummary());
+        assertEquals("3 previous loan(s): 3 repaid (KES 75,000), 0 defaulted (KES 0).",
+                response.evidence().loanHistorySummary(), "neutral summary, not the AI prompt text");
+        assertEquals("Long rains 2026: normal", response.evidence().lastSeasonRainfall());
+        assertEquals("officer text", response.explanation().officerSummary());
     }
 
     @Test

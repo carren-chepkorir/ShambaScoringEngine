@@ -13,6 +13,7 @@ import java.util.List;
  * @param topReasons              the three factors that influenced the score most
  * @param requestedLoanKes        amount the farmer asked for
  * @param recommendedMaxLoanKes   highest amount we recommend lending (0 = officer decides)
+ * @param loanAdjustments         why the recommended amount differs from the requested amount
  * @param humanReviewRequired     true for REFER and NOT_NOW: a person must decide
  * @param improvementSteps        concrete steps the farmer can take to score higher
  */
@@ -22,6 +23,7 @@ public record CreditScore(int score,
                           List<String> topReasons,
                           int requestedLoanKes,
                           int recommendedMaxLoanKes,
+                          List<String> loanAdjustments,
                           boolean humanReviewRequired,
                           List<String> improvementSteps) {
 }

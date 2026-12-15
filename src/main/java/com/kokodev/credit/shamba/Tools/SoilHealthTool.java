@@ -168,7 +168,7 @@ public class SoilHealthTool {
                                 .phosphorusLevel(rs.getString("phosphorus_level"))
                                 .acidityRisk(acidityRisk)
                                 .recommendation(rs.getString("recommendation"))
-                                .dataSource("DB county profile (monthly updated)")
+                                .dataSource("County soil profile (illustrative seed data)")
                                 .scoringGuidance(buildScoringGuidance(countyName, acidityRisk, ph))
                                 .build();
                     },

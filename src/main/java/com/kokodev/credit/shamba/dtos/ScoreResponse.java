@@ -1,5 +1,6 @@
 package com.kokodev.credit.shamba.dtos;
 
+import com.kokodev.credit.shamba.ai.Explanation;
 import com.kokodev.credit.shamba.scoring.CreditScore;
 
 /**
@@ -10,9 +11,11 @@ public record ScoreResponse(String phone,
                             String county,
                             String crop,
                             CreditScore result,
+                            Explanation explanation,
                             Evidence evidence) {
 
-    public record Evidence(String weatherCondition,
+    public record Evidence(String lastSeasonWeather,
+                           String lastSeasonRainfall,
                            String weatherSource,
                            String soilAcidityRisk,
                            String soilSource,

@@ -74,6 +74,7 @@ class CreditScoringEngineTest {
         assertEquals(20_000, result.recommendedMaxLoanKes());
         assertFalse(result.humanReviewRequired());
         assertTrue(result.improvementSteps().isEmpty());
+        assertTrue(result.loanAdjustments().isEmpty(), "nothing was reduced");
     }
 
     @Test
@@ -85,6 +86,7 @@ class CreditScoringEngineTest {
         assertEquals(76, result.score());
         assertEquals(ScoreBand.APPROVE, result.band());
         assertEquals(10_000, result.recommendedMaxLoanKes(), "first loan is capped at KES 10,000");
+        assertTrue(result.loanAdjustments().stream().anyMatch(a -> a.contains("First loans are capped")));
     }
 
     @Test
@@ -108,6 +110,7 @@ class CreditScoringEngineTest {
         assertEquals(15, factor(result, CreditScoringEngine.AFFORDABILITY).rawScore());
         assertEquals(ScoreBand.APPROVE_REDUCED, result.band());
         assertEquals(6_000, result.recommendedMaxLoanKes(), "30% of KES 20,000 net income");
+        assertTrue(result.loanAdjustments().get(0).contains("30% of estimated net seasonal income"));
         assertTrue(result.improvementSteps().stream().anyMatch(s -> s.contains("smaller amount")));
     }
 
@@ -123,6 +126,8 @@ class CreditScoringEngineTest {
         assertTrue(farmingInDrought.reason().contains("drought"));
         assertEquals(30, factor(withoutDrought, CreditScoringEngine.FARMING).rawScore());
         assertTrue(withDrought.score() > withoutDrought.score());
+        assertTrue(withDrought.improvementSteps().stream().noneMatch(st -> st.contains("yield")),
+                "no yield advice when drought already explains the harvest");
     }
 
     @Test
@@ -143,6 +148,8 @@ class CreditScoringEngineTest {
         assertEquals(ScoreBand.APPROVE, result.band());
         // request 50,000 is within the 60,000 cap; minus 15% for high acidity = 42,500
         assertEquals(42_500, result.recommendedMaxLoanKes());
+        assertEquals(1, result.loanAdjustments().size());
+        assertTrue(result.loanAdjustments().get(0).contains("high soil acidity"));
     }
 
     @Test

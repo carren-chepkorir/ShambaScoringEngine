@@ -148,7 +148,7 @@ public class WeatherTool {
      * These are county capital coordinates — accurate enough for weather.
      * All 47 Kenyan counties are covered.
      */
-    private double[] getCountyCoordinates(String county) {
+    static double[] getCountyCoordinates(String county) {
         if (county == null || county.isBlank()) {
             return new double[]{-1.286, 36.817}; // Nairobi default
         }
