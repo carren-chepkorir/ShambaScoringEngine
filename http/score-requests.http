@@ -1,0 +1,59 @@
+### ShambaScoringEngine — sample requests (IntelliJ HTTP Client: click ▶ next to a request)
+### Start the app with the dev profile first so the sample farmers are loaded:
+###   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+### Replace the password with your API_PASSWORD (default: change-me).
+
+### 1. Reliable borrower (3 loans repaid), Uasin Gishu maize
+POST http://localhost:5001/api/credit/score
+Authorization: Basic shamba change-me
+Content-Type: application/json
+
+{
+  "phone": "+254700100002",
+  "county": "Uasin Gishu",
+  "crop": "maize",
+  "bagsHarvested": 34,
+  "farmSizeAcres": 2,
+  "loanAmountKes": 25000
+}
+
+### 2. First-time borrower, Nyeri potatoes — not penalised, small starter loan
+POST http://localhost:5001/api/credit/score
+Authorization: Basic shamba change-me
+Content-Type: application/json
+
+{
+  "phone": "+254700100017",
+  "county": "Nyeri",
+  "crop": "potatoes",
+  "bagsHarvested": 55,
+  "farmSizeAcres": 1,
+  "loanAmountKes": 20000
+}
+
+### 3. Repeated defaults, Trans-Nzoia — referred to a loan officer
+POST http://localhost:5001/api/credit/score
+Authorization: Basic shamba change-me
+Content-Type: application/json
+
+{
+  "phone": "+254700100016",
+  "county": "Trans-Nzoia",
+  "crop": "maize",
+  "bagsHarvested": 20,
+  "farmSizeAcres": 2,
+  "loanAmountKes": 30000
+}
+
+### 4. Invalid request — returns 400 with the field errors
+POST http://localhost:5001/api/credit/score
+Authorization: Basic shamba change-me
+Content-Type: application/json
+
+{
+  "phone": "0712345678",
+  "county": "",
+  "crop": "maize",
+  "bagsHarvested": 10,
+  "loanAmountKes": 500
+}
